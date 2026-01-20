@@ -1,0 +1,64 @@
+table:
+  name: product
+  schema: public
+object_relationships:
+  - name: company
+    using:
+      foreign_key_constraint_on: company_id
+insert_permissions:
+  - role: user
+    permission:
+      check: {}
+      columns:
+        - company_id
+        - id
+        - quantity
+        - comment
+        - name
+        - created_at
+        - updated_at
+    comment: ""
+select_permissions:
+  - role: user
+    permission:
+      columns:
+        - company_id
+        - id
+        - quantity
+        - comment
+        - name
+        - created_at
+        - updated_at
+      filter:
+        company:
+          Users:
+            id:
+              _eq: X-Hasura-User-Id
+    comment: ""
+update_permissions:
+  - role: user
+    permission:
+      columns:
+        - company_id
+        - id
+        - quantity
+        - comment
+        - name
+        - created_at
+        - updated_at
+      filter:
+        company:
+          Users:
+            id:
+              _eq: X-Hasura-User-Id
+      check: null
+    comment: ""
+delete_permissions:
+  - role: user
+    permission:
+      filter:
+        company:
+          Users:
+            id:
+              _eq: X-Hasura-User-Id
+    comment: ""

@@ -1,0 +1,109 @@
+services:
+  db_tp_coord_front_back:
+    container_name: db_tp_coord_front_back
+    restart: unless-stopped
+    image: postgres:latest
+    environment:
+      ENGINE: postgresql
+      POSTGRES_DB: ${DB_NAME}
+      POSTGRES_USER: ${DB_USERNAME}
+      POSTGRES_PASSWORD: ${DB_PASS}
+      PGDATA: /var/lib/postgresql/data/pgdata
+    volumes:
+      - ./dockerdata/postgres:/var/lib/postgresql/data
+    ports:
+      - 5440:5432
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - course_tp_coord_front_back
+
+  db_migration_tp_coord_front_back:
+    container_name: db_migration_tp_coord_front_back
+    build: ./backend
+    command: bash -c "flask db upgrade"
+    env_file:
+      - .env
+    environment:
+      DB_HOST: db_tp_coord_front_back
+      DB_URL: postgresql://postgres:postgres@db_tp_coord_front_back:5432/course_fullstack
+    depends_on:
+      db_tp_coord_front_back:
+        condition: service_healthy
+    networks:
+      - course_tp_coord_front_back
+
+  backend_tp_coord_front_back:
+    build: ./backend
+    container_name: backend_tp_coord_front_back
+    restart: unless-stopped
+    env_file: .env
+    command: gunicorn --config gunicorn-cfg.py --reload run:app
+    ports:
+      - 5005:5005
+    volumes:
+      - ./backend/migrations:/code/migrations
+    develop:
+      watch:
+        - action: sync
+          path: ./backend
+          target: /code
+        - action: rebuild
+          path: ./backend/requirements.txt
+        - action: rebuild
+          path: ./backend/Dockerfile
+    depends_on:
+      db_migration_tp_coord_front_back:
+        condition: service_completed_successfully
+    networks:
+      - course_tp_coord_front_back
+
+  frontend_tp_coord_front_back:
+    container_name: frontend_tp_coord_front_back
+    restart: unless-stopped
+    build: ./frontend
+    ports:
+      - 3000:3000
+    depends_on:
+      - backend_tp_coord_front_back
+    develop:
+      watch:
+        - action: sync
+          path: ./frontend
+          target: /app
+        - action: rebuild
+          path: ./frontend/package.json
+        - action: rebuild
+          path: ./frontend/Dockerfile
+    networks:
+      - course_tp_coord_front_back
+
+  hasura_tp_coord_front_back:
+    container_name: hasura_tp_coord_front_back
+    image: hasura/graphql-engine:latest
+    restart: unless-stopped
+    ports:
+      - 8080:8080
+    environment:
+      HASURA_GRAPHQL_DATABASE_URL: postgresql://postgres:postgres@db_tp_coord_front_back:5432/course_fullstack
+      HASURA_GRAPHQL_METADATA_DIR: /hasura-metadata
+      HASURA_GRAPHQL_MIGRATIONS_DIR: /hasura-migrations
+      HASURA_GRAPHQL_ENABLE_CONSOLE: "true"
+      HASURA_GRAPHQL_ADMIN_SECRET: ${HASURA_GRAPHQL_ADMIN_SECRET}
+      HASURA_GRAPHQL_ENABLE_TELEMETRY: "false"
+    volumes:
+      - ./backend/hasura/metadata:/hasura-metadata
+      - ./backend/hasura/migrations:/hasura-migrations
+      - ./backend/hasura/seeds:/hasura-seeds
+    depends_on:
+      db_tp_coord_front_back:
+        condition: service_healthy
+    networks:
+      - course_tp_coord_front_back
+
+networks:
+  course_tp_coord_front_back:
+    driver: bridge
