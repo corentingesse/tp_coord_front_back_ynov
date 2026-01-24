@@ -2,9 +2,10 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { useQuery } from '@apollo/client';
 import { getAuthToken } from '@/lib/auth';
-import { getGraphQLClient } from '@/graphql/client';
-import { GetUsersQuery, GetUsersDocument } from '@/generated/graphql';
+import { getUserIdFromToken } from '@/lib/jwt';
+import { GET_ME } from '@/graphql/apollo-queries';
 
 interface User {
   username: string;
@@ -12,38 +13,42 @@ interface User {
 }
 
 export default function Header() {
+  console.log('Header - Component mounting');
+  
   const router = useRouter();
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    const fetchUserInfo = async () => {
-      const token = getAuthToken();
-      if (token) {
-        try {
-          // Utiliser GraphQL avec le token JWT utilisateur
-          const client = getGraphQLClient(token, 'user');
-          const data = await client.request<GetUsersQuery>(GetUsersDocument);
-          
-          if (data.Users && data.Users.length > 0) {
-            const userData = data.Users[0];
-            setUser({
-              username: userData.username || 'Utilisateur',
-              company: userData.company?.name || undefined
-            });
-          }
-        } catch (error) {
-          console.error('Error fetching user info:', error);
-          setUser({
-            username: 'Utilisateur'
-          });
-        }
-      }
-      setLoading(false);
-    };
+  const userId = getUserIdFromToken();
 
-    fetchUserInfo();
-  }, []);
+  const { data: meData, loading: meLoading, error: meError } = useQuery(GET_ME, {
+    variables: { userId: userId ? parseInt(userId, 10) : undefined },
+    skip: !getAuthToken() || !userId,
+  });
+
+  useEffect(() => {
+    const token = getAuthToken();
+    if (!token) {
+      router.push('/login');
+      return;
+    }
+
+    if (!meLoading && meData?.Users_by_pk) {
+      setUser({
+        username: meData.Users_by_pk.username || 'Utilisateur',
+        company: meData.Users_by_pk.company?.name || undefined
+      });
+      setLoading(false);
+    }
+
+    if (meError) {
+      console.error('Error fetching user info:', meError);
+      setUser({
+        username: 'Utilisateur'
+      });
+      setLoading(false);
+    }
+  }, [meData, meLoading, meError, router]);
 
   const handleLogout = () => {
     localStorage.removeItem('auth_token');

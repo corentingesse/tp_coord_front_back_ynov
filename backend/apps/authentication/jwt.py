@@ -31,6 +31,13 @@ def create_access_token(*, user: Users, expires_in_seconds: int = 3600) -> str:
         "username": user.username,
         "iat": int(now.timestamp()),
         "exp": int((now + timedelta(seconds=expires_in_seconds)).timestamp()),
+        # Hasura-specific claims
+        "https://hasura.io/jwt/claims": {
+            "x-hasura-user-id": str(user.id),
+            "x-hasura-default-role": "user",
+            "x-hasura-allowed-roles": ["user"],
+            "x-hasura-company-id": str(user.company_id) if user.company_id else None
+        }
     }
     return jwt.encode(payload, _jwt_secret(), algorithm="HS256")
 

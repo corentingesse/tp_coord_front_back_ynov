@@ -1,5 +1,3 @@
-import { GraphQLClient, RequestOptions } from 'graphql-request';
-import gql from 'graphql-tag';
 export type Maybe<T> = T | null;
 export type InputMaybe<T> = Maybe<T>;
 export type Exact<T extends { [key: string]: unknown }> = { [K in keyof T]: T[K] };
@@ -7,7 +5,6 @@ export type MakeOptional<T, K extends keyof T> = Omit<T, K> & { [SubKey in K]?: 
 export type MakeMaybe<T, K extends keyof T> = Omit<T, K> & { [SubKey in K]: Maybe<T[SubKey]> };
 export type MakeEmpty<T extends { [key: string]: unknown }, K extends keyof T> = { [_ in K]?: never };
 export type Incremental<T> = T | { [P in keyof T]?: P extends ' $fragmentName' | '__typename' ? T[P] : never };
-type GraphQLClientRequestHeaders = RequestOptions['requestHeaders'];
 /** All built-in and custom scalars, mapped to their actual values */
 export type Scalars = {
   ID: { input: string; output: string; }
@@ -1785,16 +1782,6 @@ export type Timestamptz_Comparison_Exp = {
   _nin?: InputMaybe<Array<Scalars['timestamptz']['input']>>;
 };
 
-export type GetUsersQueryVariables = Exact<{ [key: string]: never; }>;
-
-
-export type GetUsersQuery = { __typename?: 'query_root', Users: Array<{ __typename?: 'Users', id: number, username?: string | null, email?: string | null, company_id?: number | null, company?: { __typename?: 'company', id: number, name?: string | null } | null }> };
-
-export type GetCompaniesQueryVariables = Exact<{ [key: string]: never; }>;
-
-
-export type GetCompaniesQuery = { __typename?: 'query_root', company: Array<{ __typename?: 'company', id: number, name?: string | null, created_at?: any | null, updated_at?: any | null, Users: Array<{ __typename?: 'Users', id: number, username?: string | null }>, products: Array<{ __typename?: 'product', id: number, name?: string | null }> }> };
-
 export type CreateProductMutationVariables = Exact<{
   name: Scalars['String']['input'];
   comment: Scalars['String']['input'];
@@ -1823,124 +1810,17 @@ export type DeleteProductMutationVariables = Exact<{
 
 export type DeleteProductMutation = { __typename?: 'mutation_root', delete_product_by_pk?: { __typename?: 'product', id: number, name?: string | null } | null };
 
+export type GetCompaniesQueryVariables = Exact<{ [key: string]: never; }>;
+
+
+export type GetCompaniesQuery = { __typename?: 'query_root', company: Array<{ __typename?: 'company', id: number, name?: string | null, created_at?: any | null, updated_at?: any | null, Users: Array<{ __typename?: 'Users', id: number, username?: string | null }>, products: Array<{ __typename?: 'product', id: number, name?: string | null }> }> };
+
+export type GetUsersQueryVariables = Exact<{ [key: string]: never; }>;
+
+
+export type GetUsersQuery = { __typename?: 'query_root', Users: Array<{ __typename?: 'Users', id: number, username?: string | null, email?: string | null, company_id?: number | null, company?: { __typename?: 'company', id: number, name?: string | null } | null }> };
+
 export type GetProductsQueryVariables = Exact<{ [key: string]: never; }>;
 
 
-export type GetProductsQuery = { __typename?: 'query_root', product: Array<{ __typename?: 'product', id: number, name?: string | null, comment?: string | null, quantity?: number | null, created_at?: any | null, updated_at?: any | null, company: { __typename?: 'company', id: number, name?: string | null } }> };
-
-
-export const GetUsersDocument = gql`
-    query GetUsers {
-  Users {
-    id
-    username
-    email
-    company_id
-    company {
-      id
-      name
-    }
-  }
-}
-    `;
-export const GetCompaniesDocument = gql`
-    query GetCompanies {
-  company {
-    id
-    name
-    created_at
-    updated_at
-    Users {
-      id
-      username
-    }
-    products {
-      id
-      name
-    }
-  }
-}
-    `;
-export const CreateProductDocument = gql`
-    mutation CreateProduct($name: String!, $comment: String!, $quantity: Int!, $company_id: Int!) {
-  insert_product_one(
-    object: {name: $name, comment: $comment, quantity: $quantity, company_id: $company_id}
-  ) {
-    id
-    name
-    comment
-    quantity
-    company_id
-    created_at
-    updated_at
-  }
-}
-    `;
-export const UpdateProductDocument = gql`
-    mutation UpdateProduct($id: Int!, $name: String!, $comment: String!, $quantity: Int!, $company_id: Int!) {
-  update_product_by_pk(
-    pk_columns: {id: $id}
-    _set: {name: $name, comment: $comment, quantity: $quantity, company_id: $company_id}
-  ) {
-    id
-    name
-    comment
-    quantity
-    company_id
-    updated_at
-  }
-}
-    `;
-export const DeleteProductDocument = gql`
-    mutation DeleteProduct($id: Int!) {
-  delete_product_by_pk(id: $id) {
-    id
-    name
-  }
-}
-    `;
-export const GetProductsDocument = gql`
-    query GetProducts {
-  product {
-    id
-    name
-    comment
-    quantity
-    created_at
-    updated_at
-    company {
-      id
-      name
-    }
-  }
-}
-    `;
-
-export type SdkFunctionWrapper = <T>(action: (requestHeaders?:Record<string, string>) => Promise<T>, operationName: string, operationType?: string, variables?: any) => Promise<T>;
-
-
-const defaultWrapper: SdkFunctionWrapper = (action, _operationName, _operationType, _variables) => action();
-
-export function getSdk(client: GraphQLClient, withWrapper: SdkFunctionWrapper = defaultWrapper) {
-  return {
-    GetUsers(variables?: GetUsersQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<GetUsersQuery> {
-      return withWrapper((wrappedRequestHeaders) => client.request<GetUsersQuery>({ document: GetUsersDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'GetUsers', 'query', variables);
-    },
-    GetCompanies(variables?: GetCompaniesQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<GetCompaniesQuery> {
-      return withWrapper((wrappedRequestHeaders) => client.request<GetCompaniesQuery>({ document: GetCompaniesDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'GetCompanies', 'query', variables);
-    },
-    CreateProduct(variables: CreateProductMutationVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<CreateProductMutation> {
-      return withWrapper((wrappedRequestHeaders) => client.request<CreateProductMutation>({ document: CreateProductDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'CreateProduct', 'mutation', variables);
-    },
-    UpdateProduct(variables: UpdateProductMutationVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<UpdateProductMutation> {
-      return withWrapper((wrappedRequestHeaders) => client.request<UpdateProductMutation>({ document: UpdateProductDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'UpdateProduct', 'mutation', variables);
-    },
-    DeleteProduct(variables: DeleteProductMutationVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<DeleteProductMutation> {
-      return withWrapper((wrappedRequestHeaders) => client.request<DeleteProductMutation>({ document: DeleteProductDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'DeleteProduct', 'mutation', variables);
-    },
-    GetProducts(variables?: GetProductsQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<GetProductsQuery> {
-      return withWrapper((wrappedRequestHeaders) => client.request<GetProductsQuery>({ document: GetProductsDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'GetProducts', 'query', variables);
-    }
-  };
-}
-export type Sdk = ReturnType<typeof getSdk>;
+export type GetProductsQuery = { __typename?: 'query_root', product: Array<{ __typename?: 'product', id: number, name?: string | null, comment?: string | null, quantity?: number | null, company_id: number, created_at?: any | null, updated_at?: any | null, company: { __typename?: 'company', id: number, name?: string | null } }> };

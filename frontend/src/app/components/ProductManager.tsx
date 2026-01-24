@@ -1,9 +1,9 @@
 'use client'
 import { useState, useEffect } from 'react';
+import { useQuery, useMutation } from '@apollo/client';
 import { getAuthToken } from '@/lib/auth';
-import { getGraphQLClient } from '@/graphql/client';
-import { GetProductsQuery, GetUsersQuery, GetProductsDocument, GetUsersDocument, Product } from '@/generated/graphql';
-import { CREATE_PRODUCT, UPDATE_PRODUCT } from '@/graphql/mutations';
+import { GET_USERS } from '@/graphql/apollo-queries';
+import { CREATE_PRODUCT, UPDATE_PRODUCT } from '@/graphql/apollo-mutations';
 
 // Define a simpler product type for editing
 export type EditProduct = {
@@ -18,14 +18,29 @@ export type EditProduct = {
   };
 };
 
-// Define mutation types manually since they're not generated
-type CreateProductMutation = {
-  insert_product_one?: Product | null;
-};
+// Define mutation types
+interface CreateProductData {
+  insert_product_one?: EditProduct | null;
+}
 
-type UpdateProductMutation = {
-  update_product_by_pk?: Product | null;
-};
+interface UpdateProductData {
+  update_product_by_pk?: EditProduct | null;
+}
+
+interface CreateProductVars {
+  name: string;
+  comment: string;
+  quantity: number;
+  company_id: number;
+}
+
+interface UpdateProductVars {
+  id: number;
+  name: string;
+  comment: string;
+  quantity: number;
+  company_id: number;
+}
 
 const backendUri = process.env.NEXT_PUBLIC_BACKEND_URL;
 
@@ -45,29 +60,27 @@ export default function ProductManager({ onChanged, editingProduct, setEditingPr
   const [userCompanyId, setUserCompanyId] = useState<string>('');
 
   // Récupérer le company_id de l'utilisateur connecté
-  useEffect(() => {
-    const fetchUserInfo = async () => {
-      const token = getAuthToken();
-      if (token) {
-        try {
-          const client = getGraphQLClient(token, 'user');
-          const data = await client.request<GetUsersQuery>(GetUsersDocument);
-          
-          if (data.Users && data.Users.length > 0) {
-            const userData = data.Users[0];
-            if (userData?.company_id) {
-              setUserCompanyId(userData.company_id.toString());
-              setNewProduct((prev: Partial<EditProduct>) => ({ ...prev, company_id: userData.company_id || undefined }));
-            }
-          }
-        } catch (error) {
-          console.error('Error fetching user info:', error);
-        }
-      }
-    };
+  const { data: userData, loading: userLoading } = useQuery(GET_USERS, {
+    skip: !getAuthToken(),
+    context: {
+      headers: {
+        Authorization: `Bearer ${getAuthToken()}`,
+      },
+    },
+  });
 
-    fetchUserInfo();
-  }, []);
+  const [createProduct] = useMutation<CreateProductData, CreateProductVars>(CREATE_PRODUCT);
+  const [updateProductMutation] = useMutation<UpdateProductData, UpdateProductVars>(UPDATE_PRODUCT);
+
+  useEffect(() => {
+    if (userData && userData.Users && userData.Users.length > 0) {
+      const userInfo = userData.Users[0];
+      if (userInfo?.company_id) {
+        setUserCompanyId(userInfo.company_id.toString());
+        setNewProduct((prev: Partial<EditProduct>) => ({ ...prev, company_id: userInfo.company_id || undefined }));
+      }
+    }
+  }, [userData]);
 
   // Add a new product
   const addProduct = async () => {
@@ -83,19 +96,26 @@ export default function ProductManager({ onChanged, editingProduct, setEditingPr
         return;
       }
 
-      const client = getGraphQLClient(token, 'user');
-      const variables = {
+      const variables: CreateProductVars = {
         name: newProduct.name,
         comment: newProduct.comment,
         quantity: newProduct.quantity,
-        company_id: newProduct.company_id || 0
+        company_id: Number(newProduct.company_id) || 0
       };
 
-      const data = await client.request<CreateProductMutation>(CREATE_PRODUCT, variables);
+      const { data } = await createProduct({
+        variables,
+        context: {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        },
+      });
       
-      if (data.insert_product_one) {
+      if (data?.insert_product_one) {
         setNewProduct({ name: '', comment: '', quantity: 0, company_id: 0 });
-        onChanged?.();
+        // La souscription mettra automatiquement à jour la liste
+        console.log('Produit créé avec succès');
       } else {
         throw new Error('Erreur lors de la création du produit');
       }
@@ -114,20 +134,27 @@ export default function ProductManager({ onChanged, editingProduct, setEditingPr
         return;
       }
 
-      const client = getGraphQLClient(token, 'user');
-      const variables = {
+      const variables: UpdateProductVars = {
         id: editingProduct.id,
-        name: editingProduct.name,
-        comment: editingProduct.comment,
-        quantity: editingProduct.quantity,
+        name: editingProduct.name || '',
+        comment: editingProduct.comment || '',
+        quantity: editingProduct.quantity || 0,
         company_id: editingProduct.company_id
       };
 
-      const data = await client.request<UpdateProductMutation>(UPDATE_PRODUCT, variables);
+      const { data } = await updateProductMutation({
+        variables,
+        context: {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        },
+      });
       
-      if (data.update_product_by_pk) {
+      if (data?.update_product_by_pk) {
         setEditingProduct?.(null);
-        onChanged?.();
+        // La souscription mettra automatiquement à jour la liste
+        console.log('Produit mis à jour avec succès');
       } else {
         throw new Error('Erreur lors de la modification du produit');
       }
@@ -181,7 +208,7 @@ export default function ProductManager({ onChanged, editingProduct, setEditingPr
           onClick={addProduct}
           className="bg-blue-500 text-white px-4 py-2 rounded"
         >
-          Add Product
+          Ajouter le produit
         </button>
       </div>
 

@@ -3,20 +3,32 @@
 import Image from "next/image";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useQuery, useMutation, useSubscription } from '@apollo/client';
 import ProductManager from "./components/ProductManager";
 import Header from "./components/Header";
 import { getAuthToken } from "@/lib/auth";
-import { getGraphQLClient } from '@/graphql/client';
-import { GetProductsQuery, GetProductsDocument, Product } from '@/generated/graphql';
-import { DELETE_PRODUCT } from '@/graphql/mutations';
+import { GET_PRODUCTS } from '@/graphql/apollo-queries';
+import { DELETE_PRODUCT } from '@/graphql/apollo-mutations';
+import { PRODUCT_SUBSCRIPTION } from '@/graphql/apollo-subscriptions';
 import { EditProduct } from './components/ProductManager';
 
 const backendUri = process.env.NEXT_PUBLIC_BACKEND_URL;
 
-// Define mutation type manually since it's not generated
-type DeleteProductMutation = {
-  delete_product_by_pk?: { id: number; name?: string | null } | null;
-};
+// Define mutation types
+interface DeleteProductData {
+  delete_product_by_pk?: {
+    id: number;
+    name?: string | null;
+  } | null;
+}
+
+interface DeleteProductVars {
+  id: number;
+}
+
+interface GetProductsData {
+  product?: EditProduct[];
+}
 
 export default function Home() {
   const router = useRouter();
@@ -24,7 +36,22 @@ export default function Home() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Check authentication on component mount
+  // Fetch products using Apollo
+  const { data: productsData, loading: productsLoading, error: productsError, refetch } = useQuery<GetProductsData>(GET_PRODUCTS, {
+    skip: !getAuthToken(),
+  });
+
+  // Real-time subscription for product updates
+  const { data: subscriptionData } = useSubscription<GetProductsData>(PRODUCT_SUBSCRIPTION, {
+    skip: !getAuthToken(),
+  });
+
+  const [deleteProductMutation] = useMutation<DeleteProductData, DeleteProductVars>(DELETE_PRODUCT);
+
+  const fetchProducts = useCallback(() => {
+    refetch();
+  }, [refetch]);
+
   useEffect(() => {
     const token = getAuthToken();
     if (!token) {
@@ -33,31 +60,26 @@ export default function Home() {
     }
   }, [router]);
 
-  const fetchProducts = useCallback(async () => {
-    try {
-      setError(null);
-      setLoading(true);
-      const token = getAuthToken();
-      if (!token) {
-        throw new Error('Non authentifié');
-      }
-
-      const client = getGraphQLClient(token, 'user');
-      const data = await client.request<GetProductsQuery>(GetProductsDocument);
-      setProducts(data.product.map(p => ({
+  useEffect(() => {
+    if (productsData?.product) {
+      setProducts(productsData.product.map(p => ({
         ...p,
         company_id: p.company?.id || 0
       })) || []);
-    } catch (e: any) {
-      setError(e?.message || "Erreur lors du chargement des produits");
-    } finally {
-      setLoading(false);
     }
-  }, []);
+    setLoading(productsLoading);
+    setError(productsError?.message || null);
+  }, [productsData, productsLoading, productsError]);
 
+  // Update products when subscription data is received
   useEffect(() => {
-    fetchProducts();
-  }, [fetchProducts]);
+    if (subscriptionData?.product) {
+      setProducts(subscriptionData.product.map(p => ({
+        ...p,
+        company_id: p.company?.id || 0
+      })) || []);
+    }
+  }, [subscriptionData]);
 
   const deleteProduct = async (id: number) => {
     try {
@@ -67,12 +89,11 @@ export default function Home() {
         return;
       }
 
-      const client = getGraphQLClient(token, 'user');
-      const variables = { id };
-      const data = await client.request<DeleteProductMutation>(DELETE_PRODUCT, variables);
+      const { data } = await deleteProductMutation({
+        variables: { id },
+      });
       
-      if (data.delete_product_by_pk) {
-        await fetchProducts();
+      if (data?.delete_product_by_pk) {
       } else {
         throw new Error('Erreur lors de la suppression du produit');
       }

@@ -1,2 +1,1 @@
-# Ce dossier contient les types TypeScript générés automatiquement par GraphQL Code Generator
-# Ne pas modifier manuellement - régénérer avec: npm run codegen
+# This file ensures the generated directory is tracked by git
