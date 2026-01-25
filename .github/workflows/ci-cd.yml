@@ -25,6 +25,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      # Copier le template .env dans frontend
+      - name: Copy frontend .env-template
+        run: cp .env-template ./frontend/.env
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
@@ -69,6 +73,10 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      # Copier le .env.example à la racine du backend
+      - name: Copy backend .env
+        run: cp ../.env.example .env
 
       - name: Set up Python
         uses: actions/setup-python@v4
