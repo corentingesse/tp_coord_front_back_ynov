@@ -70,10 +70,13 @@ class TestProductGet:
         assert 'company' in data
 
     def test_get_product_not_found(self, client, db_session):
-        """Test GET /product/<id> - Produit inexistant"""
+        """Test GET /product/<id> - Produit inexistant retourne 404"""
         response = client.get('/api/product/99999')
-        # The route returns 200 with null if product not found
-        assert response.status_code == 200
+
+        assert response.status_code == 404
+
+        data = response.get_json()
+        assert data["message"] == "Product not found"
 
     def test_get_products_filter_by_name(self, client, db_session, sample_company):
         """Test GET /product/?name=... - Filtrage par nom"""
@@ -118,7 +121,7 @@ class TestProductCreate:
             json=product_data,
             headers=auth_headers
         )
-        assert response.status_code == 200
+        assert response.status_code == 201
         data = response.get_json()
         assert data['name'] == product_data['name']
         assert data['comment'] == product_data['comment']
@@ -144,39 +147,46 @@ class TestProductCreate:
         assert response.status_code == 401
         assert "You need to be authenticated" in response.get_data(as_text=True)
 
-    def test_create_product_missing_fields(self, client, db_session, sample_company, auth_headers):
+    def test_create_product_missing_fields(self, client, db_session, auth_headers):
         """Test POST /product/ - Champs manquants"""
-        # Missing company_id
         product_data = {
             "name": "Test Product",
             "comment": "Test Comment",
             "quantity": 10
+            # company_id missing
         }
         response = client.post(
             '/api/product/',
             json=product_data,
             headers=auth_headers
         )
-        # Should fail due to foreign key constraint or return error
-        assert response.status_code in [400, 500, 200]
+        assert response.status_code == 400
 
-    def test_create_product_with_null_values(self, client, db_session, sample_company, auth_headers):
-        """Test POST /product/ - Valeurs null autorisées"""
+        data = response.get_json()
+        assert "fields" in data
+        assert "company_id" in data["fields"]
+
+    def test_create_product_with_null_values(self, client, db_session, auth_headers):
+        """Test POST /product/ - Valeurs null pour champs obligatoires"""
         product_data = {
             "name": None,
-            "comment": None,
-            "quantity": 0,
-            "company_id": sample_company.id
+            "comment": "Some comment",
+            "quantity": 5,
+            "company_id": None  # required field missing
         }
         response = client.post(
             '/api/product/',
             json=product_data,
             headers=auth_headers
         )
-        # Should succeed as name and comment can be null
-        assert response.status_code == 200
+        # La route renvoie maintenant 400 pour champs manquants ou null
+        assert response.status_code == 400
+
         data = response.get_json()
-        assert data['company_id'] == sample_company.id
+        # Vérifier que les champs manquants sont listés
+        assert "fields" in data
+        assert "name" in data["fields"]
+        assert "company_id" in data["fields"]
 
     def test_create_product_invalid_company_id(self, client, db_session, auth_headers):
         """Test POST /product/ - company_id invalide"""
