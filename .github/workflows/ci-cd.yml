@@ -27,7 +27,7 @@ jobs:
 
       # Copier le template .env dans frontend
       - name: Copy frontend .env-template
-        run: cp .env-template ./frontend/.env
+        run: cp .env-template .env
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
