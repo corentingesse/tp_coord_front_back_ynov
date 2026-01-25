@@ -124,7 +124,13 @@ export default function ProductManager({ onChanged, editingProduct, setEditingPr
       });
       
       if (data?.insert_product_one) {
-        setNewProduct({ name: '', comment: '', quantity: 0, company_id: 0 });
+        const currentCompanyId = Number(userCompanyId) || 0;
+        setNewProduct({ 
+          name: '', 
+          comment: '', 
+          quantity: 0, 
+          company_id: currentCompanyId  // Conserver le company_id de l'utilisateur
+        });
         // Invalider le cache pour forcer la mise à jour
         onChanged?.();
         console.log('Produit créé avec succès');
