@@ -107,7 +107,7 @@ jobs:
   docker-build-and-push:
     name: Build & Push Docker Images
     runs-on: ubuntu-latest
-    needs: [frontend-tests, backend-tests]  # dépend des tests
+    needs: [frontend-tests, backend-tests]
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -116,8 +116,8 @@ jobs:
         uses: docker/login-action@v2
         with:
           registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+          username: corentingesse
+          password: ${{ secrets.GHCR_PAT }} # <-- PAT avec write:packages
 
       - name: Build frontend Docker image
         run: docker build -t ghcr.io/corentingesse/frontend:latest ./frontend
