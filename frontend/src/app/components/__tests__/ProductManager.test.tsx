@@ -80,7 +80,7 @@ describe('ProductManager', () => {
       );
 
       await waitFor(() => {
-        expect(screen.getByText(/Les produits seront automatiquement assignés/i)).toBeInTheDocument();
+        expect(screen.getByText(/Les produits seront automatiquement assignés à votre entreprise/i)).toBeInTheDocument();
       });
     });
 
@@ -539,7 +539,7 @@ describe('ProductManager', () => {
       );
 
       await waitFor(() => {
-        expect(screen.getByText(/Les produits seront automatiquement assignés/i)).toBeInTheDocument();
+        expect(screen.getByText(/Les produits seront automatiquement assignés à votre entreprise/i)).toBeInTheDocument();
       });
     });
 
