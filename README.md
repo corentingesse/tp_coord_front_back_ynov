@@ -1,250 +1,386 @@
-# Coordination frontend / backend
+# Corentin GESSE--ENTRESSANGLE (TP Coordination Frontend / Backend)
 
-## Contenu du repository
-Ce repository est constitué d'une application fullstack :
-- Base de donnée **Postgresql** accessible sur le port `5440`
-- Backend **Flask** accessible sur le port `5005`
-- Frontend **Next JS** accessible sur le port `3000`
+Application fullstack moderne avec architecture en microservices utilisant Docker Compose.
 
-Le backend utilise l'ORM SQLAlchemy et possède trois modèles :
-- User
-- Company
-- Product
+## 🏗️ Architecture
 
-Le frontend permet le CRUD du modèle *Product*
+L'application est composée de 4 services principaux :
 
-## Prérequis
-La stack nécessite `docker` et `docker compose` pour fonctionner.
+- **Base de données PostgreSQL** (`port 5440`) - Base de données principale
+- **Backend Flask** (`port 5005`) - API REST avec authentification JWT
+- **Frontend Next.js** (`port 3000`) - Interface React avec TypeScript
+- **Hasura GraphQL** (`port 8080`) - API GraphQL avec permissions granulaires
 
-## Lancement de la stack
-Veuillez réaliser les étapes suivantes pour executer la stack :
-- **Backend** : Créez un fichier `.env` à partir du `.env-template` et complétez le avec les informations nécessaires.
-- **Frontend** : Créez un fichier `.env.local` à partir du `.env-template` et complétez le avec les informations nécessaires.
+### Stack technique
 
-Pour lancer la stack, executez la commande suivante :  
-`docker compose watch`
+**Backend :**
+- Flask + SQLAlchemy (ORM)
+- Flask-RESTX (API documentation Swagger)
+- Flask-Migrate (Gestion des migrations)
+- Authentification JWT + Flask-Login
+- PostgreSQL (psycopg2)
 
-Au lancement, le service `db_migration_tp_coord_front_back` s'occupera d'appliquer les migrations de base de données managées par `SQLAlchemy`.
+**Frontend :**
+- Next.js 16 + React 19
+- TypeScript
+- TailwindCSS
+- Apollo Client (GraphQL)
+- GraphQL Code Generator (typage automatique)
 
-## Utilisation
-Après le lancement, accèdez au backend flask à l'URL suivante pour vous créer un compte http://localhost:5005/register. Vous pourrez ensuite aller sur http://localhost:5005/login pour vous connecter.
-L'API swagger est disponible à l'URL suivante :  
-http://localhost:5005/apidocs
+**Infrastructure :**
+- Docker & Docker Compose
+- Hasura GraphQL Engine
+- PostgreSQL
 
-## Hasura : sauvegarde / restauration des metadata (rôles, permissions, etc.)
+## 🚀 Installation rapide
 
-Le service Hasura est accessible sur `http://localhost:8080` (console: `http://localhost:8080/console`).
+### Prérequis
 
-### Où sont sauvegardées les metadata ?
+- [Docker](https://docs.docker.com/get-docker/) et [Docker Compose](https://docs.docker.com/compose/install/)
+- Git
 
-Les exports Hasura sont versionnés dans le repo :
-- **Metadata** : `backend/hasura/metadata/`
-- **Migrations** : `backend/hasura/migrations/`
-- **Seeds** : `backend/hasura/seeds/`
-
-### Prérequis (Hasura CLI)
-
-L’export/apply des metadata se fait via le CLI Hasura depuis WSL/Linux :
+### 1. Cloner le repository
 
 ```bash
-cd backend/hasura
-hasura version
+git clone <repository-url>
+cd tp_coord_front_back_ynov
 ```
 
-Le fichier `backend/hasura/config.yaml` pointe sur Hasura en local (`http://localhost:8080`).
+### 2. Configuration des variables d'environnement
 
-### Exporter les metadata (après un changement dans la console)
-
-Après avoir modifié des rôles/permissions/tables dans la console Hasura :
+Copiez les fichiers templates et configurez-les :
 
 ```bash
-cd backend/hasura
-export HASURA_GRAPHQL_ADMIN_SECRET="VOTRE_SECRET" # identique à celui du .env utilisé par docker compose
-hasura metadata export
+# Backend
+cp .env-template .env
+# Éditez .env avec vos configurations (clés secrètes, DB, etc.)
+
+# Frontend  
+cp frontend/.env-template frontend/.env.local
+# Éditez frontend/.env.local avec les URLs des services
 ```
 
-Vérifiez que `backend/hasura/metadata/` contient de nouveaux fichiers (et que `git status` voit les changements).
+**Variables importantes à configurer dans `.env` :**
+- `SECRET_KEY` : Clé secrète Flask (générez-en une forte)
+- `JWT_SECRET` : Clé secrète pour les tokens JWT
+- `HASURA_GRAPHQL_ADMIN_SECRET` : Secret admin Hasura
 
-### Restaurer / réappliquer les metadata (après rebuild/restart)
-
-Si vous reconstruisez/redémarrez les conteneurs, vous pouvez réappliquer l’état stocké dans le repo :
+### 3. Lancer l'application
 
 ```bash
+docker compose watch
+```
+
+Cette commande :
+- Construit et démarre tous les services
+- Surveille les changements de code pour rechargement automatique
+- Applique automatiquement les migrations de base de données
+- **Important :** N'applique PAS automatiquement les metadata Hasura
+
+### 4. Configuration des metadata Hasura (si nécessaire)
+
+**⚠️ Important :** Les metadata Hasura doivent être appliquées manuellement après le premier lancement :
+
+```bash
+# Une fois les services démarrés, appliquez les metadata :
 cd backend/hasura
-export HASURA_GRAPHQL_ADMIN_SECRET="VOTRE_SECRET"
-hasura migrate apply
+export HASURA_GRAPHQL_ADMIN_SECRET="votre_secret"  # Utilisez la valeur de votre .env
 hasura metadata apply
-# optionnel si vous utilisez des seeds :
-hasura seed apply
-```
-
-### Note importante (volume Postgres)
-
-Le Postgres de ce projet persiste via un volume (`./dockerdata/postgres`). Donc, même après un rebuild,
-les metadata peuvent déjà être présentes dans la base. Pour tester une restauration "from scratch", partez
-d'une base vierge (attention : cela supprime les données) puis réappliquez :
-
-```bash
-docker compose down -v
-docker compose up -d
-cd backend/hasura
-export HASURA_GRAPHQL_ADMIN_SECRET="VOTRE_SECRET"
 hasura migrate apply
-hasura metadata apply
 ```
 
-## Frontend : Génération automatique des types TypeScript depuis Hasura
+**Quand est-ce nécessaire ?**
+- ✅ **Premier lancement** : Toujours nécessaire
+- ✅ **Après `docker compose down -v`** : Toujours nécessaire (base de données vide)
+- ❌ **Redémarrage normal** : Pas nécessaire (metadata persistées dans la base)
 
-Le frontend utilise **GraphQL Code Generator** pour générer automatiquement les types TypeScript à partir du schéma GraphQL Hasura.
+### 5. Accès aux services
 
-### Principe
+Une fois lancé, accédez aux services :
 
-- **Hasura** expose un schéma GraphQL (`http://localhost:8080/v1/graphql`)
-- Les **queries/mutations GraphQL** sont définies dans `frontend/src/graphql/queries/*.graphql`
-- **GraphQL Code Generator** lit le schéma + les queries et génère des types TypeScript dans `frontend/src/generated/graphql.ts`
+- **Frontend** : http://localhost:3000
+- **Backend API** : http://localhost:5005
+- **API Documentation (Swagger)** : http://localhost:5005/apidocs
+- **Hasura Console** : http://localhost:8080/console
+- **Hasura GraphQL** : http://localhost:8080/v1/graphql
 
-### Installation des dépendances
+## 🔐 Utilisation
 
-Dans le dossier `frontend/` :
+### 1. Créer un compte
+
+Rendez-vous sur http://localhost:5005/register pour créer un compte utilisateur.
+
+### 2. Se connecter
+
+Connectez-vous sur http://localhost:5005/login ou via le frontend.
+
+### 3. Utiliser l'application
+
+Le frontend permet le CRUD complet sur les produits via une interface moderne :
+- Création, lecture, modification, suppression de produits
+- Authentification sécurisée avec tokens JWT
+- Interface responsive avec TailwindCSS
+
+## 🧪 Tests
+
+### Backend (Flask)
+
+Les tests utilisent **pytest** avec une base de données SQLite en mémoire.
 
 ```bash
+cd backend
+
+# Installer les dépendances de test
+pip install -r requirements.txt
+
+# Exécuter tous les tests
+pytest
+
+# Avec couverture de code
+pytest --cov=apps.base.routes --cov-report=html
+
+# Mode verbose
+pytest -v
+
+# Tests spécifiques
+pytest tests/test_product_routes.py
+```
+
+**Structure des tests :**
+- `tests/test_product_routes.py` - Tests des routes produits
+- `tests/test_debug_routes.py` - Tests des routes de debug
+- `tests/conftest.py` - Fixtures partagées
+
+### Frontend (React/Next.js)
+
+Les tests utilisent **Jest** + **React Testing Library**.
+
+```bash
+cd frontend
+
+# Installer les dépendances
 npm install
+
+# Exécuter tous les tests
+npm test
+
+# Mode watch (re-lance automatiquement)
+npm run test:watch
+
+# Avec couverture de code
+npm run test:coverage
 ```
 
-Les dépendances nécessaires sont déjà dans `package.json` :
-- `@graphql-codegen/cli`
-- `@graphql-codegen/typescript`
-- `@graphql-codegen/typescript-operations`
-- `@graphql-codegen/typescript-graphql-request`
-- `graphql-request`
+**Structure des tests :**
+- `src/app/components/__tests__/ProductManager.test.tsx` - Tests du composant principal
 
-### Configuration
+## 🛠️ Développement
 
-Le fichier `frontend/codegen.yml` configure la génération :
+### Backend
 
-- **Schéma** : `http://localhost:8080/v1/graphql` (avec admin-secret pour la génération)
-- **Documents** : `src/graphql/**/*.graphql`
-- **Sortie** : `src/generated/graphql.ts`
+```bash
+cd backend
 
-### Variables d'environnement
+# Installation dépendances
+pip install -r requirements.txt
 
-Dans `frontend/.env.local`, ajoutez :
-
-```env
-HASURA_GRAPHQL_ADMIN_SECRET=votre_secret_hasura
-NEXT_PUBLIC_HASURA_URL=http://localhost:8080/v1/graphql
+# Lancer en développement (si Docker non utilisé)
+flask run --host=0.0.0.0 --port=5005
 ```
 
-⚠️ Le `admin-secret` est utilisé uniquement pour générer les types (dev), pas en production.
+### Frontend
 
-### Générer les types
+```bash
+cd frontend
+
+# Installation dépendances
+npm install
+
+# Lancer en développement (si Docker non utilisé)
+npm run dev
+
+# Générer les types GraphQL depuis Hasura
+npm run codegen
+
+# Mode watch pour les types GraphQL
+npm run codegen:watch
+```
+
+## 📊 Hasura GraphQL
+
+Hasura fournit une API GraphQL automatique avec permissions granulaires.
+
+### Console d'administration
+
+Accédez à http://localhost:8080/console pour :
+- Explorer le schéma GraphQL
+- Configurer les permissions par rôle
+- Tester des queries/mutations
+- Gérer les tables
+
+### Gestion des metadata
+
+Les metadata Hasura sont versionnées dans le repository :
+
+```bash
+cd backend/hasura
+
+# Exporter les metadata après modifications
+export HASURA_GRAPHQL_ADMIN_SECRET="votre_secret"
+hasura metadata export
+
+# Appliquer les metadata (après rebuild)
+hasura metadata apply
+hasura migrate apply
+```
+
+### 🔄 Import direct depuis un fichier JSON
+
+Si l'export/import CLI ne fonctionne pas, vous pouvez importer directement les metadata depuis un fichier JSON :
+
+**1. Via l'interface web Hasura :**
+
+- Accédez à http://localhost:8080/console
+- Allez dans `Settings` → `Hasura Metadata`
+- Cliquez sur `Import Metadata`
+- Sélectionnez votre fichier JSON (ex: `hasura_metadata_2026_01_19_16_52_26_071.json`)
+- Cliquez sur `Import`
+
+**2. Via l'API REST Hasura :**
+
+```bash
+# Remplacez avec votre secret et le chemin du fichier
+export HASURA_GRAPHQL_ADMIN_SECRET="votre_secret"
+curl -X POST http://localhost:8080/v1/metadata \
+  -H "Content-Type: application/json" \
+  -H "X-Hasura-Admin-Secret: $HASURA_GRAPHQL_ADMIN_SECRET" \
+  -d @hasura_metadata_2026_01_19_16_52_26_071.json
+```
+
+**3. Via le CLI Hasura (si disponible) :**
+
+```bash
+cd backend/hasura
+export HASURA_GRAPHQL_ADMIN_SECRET="votre_secret"
+hasura metadata import --file ../../hasura_metadata_2026_01_19_16_52_26_071.json
+```
+
+**Quand utiliser cette méthode ?**
+- Après une réinstallation complète d'Hasura
+- Si les metadata dans le repository sont désynchronisées
+- Pour restaurer rapidement une configuration connue
+- Quand le CLI `hasura metadata export` ne fonctionne pas
+
+**⚠️ Important :** L'import direct écrase toutes les metadata existantes. Assurez-vous d'avoir une sauvegarde si nécessaire.
+
+### Génération des types TypeScript
+
+Le frontend génère automatiquement les types depuis le schéma Hasura :
 
 ```bash
 cd frontend
 npm run codegen
 ```
 
-Génère `src/generated/graphql.ts` avec tous les types TypeScript typés.
+Cela crée `src/generated/graphql.ts` avec tous les types typés.
 
-### Mode watch (développement)
+## 🔧 Configuration avancée
 
-Pour régénérer automatiquement les types à chaque modification :
+### Variables d'environnement complètes
+
+**Backend (.env) :**
+```env
+# Flask
+DEBUG=True
+ENV_NAME=dev
+SECRET_KEY=votre_cle_secrete
+JWT_SECRET=votre_cle_jwt_32_chars_minimum
+
+# Base de données
+DB_ENGINE=postgresql
+DB_HOST=db_tp_coord_front_back
+DB_NAME=course_fullstack
+DB_USERNAME=postgres
+DB_PASS=postgres
+
+# Hasura
+HASURA_GRAPHQL_ADMIN_SECRET=votre_secret_hasura
+```
+
+**Frontend (.env.local) :**
+```env
+HASURA_GRAPHQL_ADMIN_SECRET=votre_secret_hasura
+NEXT_PUBLIC_HASURA_URL=http://localhost:8080/v1/graphql
+```
+
+### Gestion des volumes Docker
+
+Les données PostgreSQL persistent dans `./dockerdata/postgres`.
+
+Pour repartir de zéro :
+```bash
+docker compose down -v  # Supprime tous les volumes
+docker compose up -d    # Repart avec une base vierge
+```
+
+## 📝 Modèles de données
+
+L'application utilise 3 modèles principaux :
+
+- **User** : Utilisateurs avec authentification
+- **Company** : Entreprises (relation avec utilisateurs)
+- **Product** : Produits (CRUD complet via frontend)
+
+## 🚨 Dépannage
+
+### Problèmes courants
+
+**Ports déjà utilisés :**
+```bash
+# Vérifier les ports utilisés
+netstat -tulpn | grep :3000
+netstat -tulpn | grep :5005
+
+# Tuer les processus si nécessaire
+sudo kill -9 <PID>
+```
+
+**Problèmes de permissions Docker :**
+```bash
+# Ajouter votre utilisateur au groupe docker
+sudo usermod -aG docker $USER
+# Reconnectez-vous ou redémarrez
+```
+
+**Tests qui échouent :**
+```bash
+# Backend : vérifier les dépendances
+pip install pytest pytest-flask pytest-cov faker
+
+# Frontend : réinstaller les dépendances
+rm -rf node_modules package-lock.json
+npm install
+```
+
+### Logs et debugging
 
 ```bash
-npm run codegen:watch
+# Voir les logs de tous les services
+docker compose logs
+
+# Logs d'un service spécifique
+docker compose logs backend_tp_coord_front_back
+docker compose logs frontend_tp_coord_front_back
+
+# Logs en temps réel
+docker compose logs -f
 ```
 
-### Utilisation dans le code
+## 📚 Documentation additionnelle
 
-Exemple avec `graphql-request` :
+- [Documentation Flask](https://flask.palletsprojects.com/)
+- [Documentation Next.js](https://nextjs.org/docs)
+- [Documentation Hasura](https://hasura.io/docs/latest/)
+- [Documentation Docker Compose](https://docs.docker.com/compose/)
 
-```typescript
-import { getGraphQLClient } from '@/graphql/client';
-import { GetProductsQuery, GetProductsDocument } from '@/generated/graphql';
-
-const client = getGraphQLClient(token, 'user');
-const data = await client.request<GetProductsQuery>(GetProductsDocument);
-
-// data.products est typé automatiquement 🎉
-data.products[0].name // autocomplétion + vérification de types
-```
-
-### Structure des queries GraphQL
-
-Les queries sont dans `frontend/src/graphql/queries/` :
-
-- `getProducts.graphql` - Liste tous les produits
-- `getProduct.graphql` - Récupère un produit par ID
-- `createProduct.graphql` - Crée un produit
-- `updateProduct.graphql` - Met à jour un produit
-- `deleteProduct.graphql` - Supprime un produit
-
-### Typage basé sur les permissions Hasura
-
-Pour générer des types selon un rôle spécifique (ex: `user`, `admin`), modifiez temporairement `codegen.yml` :
-
-```yaml
-schema:
-  - http://localhost:8080/v1/graphql:
-      headers:
-        x-hasura-role: user  # génère uniquement les champs accessibles au rôle "user"
-        x-hasura-admin-secret: ${HASURA_GRAPHQL_ADMIN_SECRET}
-```
-
-Les champs non autorisés n'apparaîtront même pas dans les types générés.
-
-### Workflow recommandé
-
-1. **Modifier le schéma Hasura** (ajouter table, permission, etc.)
-2. **Exporter les metadata** : `cd backend/hasura && hasura metadata export`
-3. **Régénérer les types** : `cd frontend && npm run codegen`
-4. **TypeScript détecte les erreurs** si les queries ne correspondent plus au schéma
-5. **Corriger les queries** si nécessaire
-6. **Régénérer** : `npm run codegen`
-
-### Avantages
-
-✅ **Autocomplétion** complète dans l'IDE  
-✅ **Erreurs de compilation** si les queries ne correspondent plus au schéma  
-✅ **Refactoring sûr** : si Hasura change, TypeScript vous alerte  
-✅ **Documentation automatique** : les types servent de documentation
-
-## Sécurisation : connexion JWT (Backend)
-
-Le backend supporte une authentification **JWT** pour les appels API (adapté au frontend).
-
-### Obtenir un token
-
-`POST /api/auth/login` avec un body JSON :
-
-```json
-{ "username": "mon_user", "password": "mon_mdp" }
-```
-
-Réponse :
-- `access_token` : JWT à envoyer dans le header `Authorization`
-- `user` : infos utilisateur
-
-### Utiliser le token
-
-Ajoutez le header :
-- `Authorization: Bearer <access_token>`
-
-### Endpoints
-
-- `POST /api/auth/login` : récupère un JWT
-- `GET /api/auth/me` : retourne l’utilisateur courant (**JWT requis**)
-
-### Routes protégées
-
-Les écritures sur l’API Products sont protégées (**JWT ou session flask-login**) :
-- `POST /api/product/`
-- `PUT/PATCH /api/product/<id>`
-- `DELETE /api/product/<id>`
-
-Les lectures (`GET`) restent publiques.
-
-### Configuration
-
-Le JWT est signé avec `SECRET_KEY` (ou `JWT_SECRET`) côté backend.
-En production, définissez **obligatoirement** une valeur forte dans votre `.env`.
+---
