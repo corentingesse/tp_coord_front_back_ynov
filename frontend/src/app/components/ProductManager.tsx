@@ -203,7 +203,7 @@ export default function ProductManager({ onChanged, editingProduct, setEditingPr
           }`}>
             {userCompanyId === '0' 
               ? `❌ Erreur : Aucune entreprise associée à votre compte. Vous ne pouvez pas ajouter de produits.`
-              : `✅ Les produits seront automatiquement assignés à votre entreprise (ID: ${userCompanyId})`
+              : `Les produits seront automatiquement assignés à votre entreprise (ID: ${userCompanyId})`
             }
           </p>
         </div>
