@@ -12,3 +12,7 @@ flask-restx
 psycopg2
 flasgger
 PyJWT
+pytest
+pytest-flask
+pytest-cov
+faker

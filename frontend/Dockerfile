@@ -14,7 +14,7 @@ COPY package*.json ./
 COPY . .
 
 # Dépendances
-RUN npm install
+RUN npm install --legacy-peer-deps
 
 # Exposer le port de l'application
 EXPOSE 3000
