@@ -2,7 +2,8 @@
 import { useState, useEffect } from 'react';
 import { useQuery, useMutation } from '@apollo/client';
 import { getAuthToken } from '@/lib/auth';
-import { GET_USERS } from '@/graphql/apollo-queries';
+import { getUserIdFromToken } from '@/lib/jwt';
+import { GET_ME } from '@/graphql/apollo-queries';
 import { CREATE_PRODUCT, UPDATE_PRODUCT } from '@/graphql/apollo-mutations';
 
 // Define a simpler product type for editing
@@ -58,26 +59,28 @@ export default function ProductManager({ onChanged, editingProduct, setEditingPr
     company_id: 0
   });
   const [userCompanyId, setUserCompanyId] = useState<string>('');
+  const userId = getUserIdFromToken();
 
   // Récupérer le company_id de l'utilisateur connecté
-  const { data: userData, loading: userLoading } = useQuery(GET_USERS, {
-    skip: !getAuthToken(),
-    context: {
-      headers: {
-        Authorization: `Bearer ${getAuthToken()}`,
-      },
-    },
+  const { data: userData, loading: userLoading } = useQuery(GET_ME, {
+    variables: { userId: userId ? parseInt(userId, 10) : undefined },
+    skip: !getAuthToken() || !userId,
   });
 
   const [createProduct] = useMutation<CreateProductData, CreateProductVars>(CREATE_PRODUCT);
   const [updateProductMutation] = useMutation<UpdateProductData, UpdateProductVars>(UPDATE_PRODUCT);
 
   useEffect(() => {
-    if (userData && userData.Users && userData.Users.length > 0) {
-      const userInfo = userData.Users[0];
+    if (userData?.Users_by_pk) {
+      const userInfo = userData.Users_by_pk;
+      console.log('Info utilisateur:', userInfo); // Debug
       if (userInfo?.company_id) {
         setUserCompanyId(userInfo.company_id.toString());
         setNewProduct((prev: Partial<EditProduct>) => ({ ...prev, company_id: userInfo.company_id || undefined }));
+      } else {
+        console.warn('L\'utilisateur n\'a pas de company_id:', userInfo);
+        setUserCompanyId('0');
+        setNewProduct((prev: Partial<EditProduct>) => ({ ...prev, company_id: 0 }));
       }
     }
   }, [userData]);
@@ -86,6 +89,12 @@ export default function ProductManager({ onChanged, editingProduct, setEditingPr
   const addProduct = async () => {
     if (!newProduct.name || !newProduct.comment || newProduct.quantity === undefined) {
       alert('Please fill in all fields.');
+      return;
+    }
+
+    // Vérifier que company_id est valide
+    if (!newProduct.company_id || newProduct.company_id === 0) {
+      alert('Erreur : Aucune entreprise associée à votre compte. Veuillez contacter un administrateur.');
       return;
     }
 
@@ -100,8 +109,10 @@ export default function ProductManager({ onChanged, editingProduct, setEditingPr
         name: newProduct.name,
         comment: newProduct.comment,
         quantity: newProduct.quantity,
-        company_id: Number(newProduct.company_id) || 0
+        company_id: Number(newProduct.company_id)
       };
+
+      console.log('Variables envoyées:', variables); // Debug
 
       const { data } = await createProduct({
         variables,
@@ -114,7 +125,8 @@ export default function ProductManager({ onChanged, editingProduct, setEditingPr
       
       if (data?.insert_product_one) {
         setNewProduct({ name: '', comment: '', quantity: 0, company_id: 0 });
-        // La souscription mettra automatiquement à jour la liste
+        // Invalider le cache pour forcer la mise à jour
+        onChanged?.();
         console.log('Produit créé avec succès');
       } else {
         throw new Error('Erreur lors de la création du produit');
@@ -153,7 +165,8 @@ export default function ProductManager({ onChanged, editingProduct, setEditingPr
       
       if (data?.update_product_by_pk) {
         setEditingProduct?.(null);
-        // La souscription mettra automatiquement à jour la liste
+        // Invalider le cache pour forcer la mise à jour
+        onChanged?.();
         console.log('Produit mis à jour avec succès');
       } else {
         throw new Error('Erreur lors de la modification du produit');
@@ -172,9 +185,20 @@ export default function ProductManager({ onChanged, editingProduct, setEditingPr
       <h1 className="text-xl font-bold mb-4">Product Manager</h1>
       
       {userCompanyId && (
-        <div className="mb-4 p-3 bg-blue-50 border border-blue-200 rounded-lg">
-          <p className="text-sm text-blue-800">
-            Les produits seront automatiquement assignés à votre entreprise (ID: {userCompanyId})
+        <div className={`mb-4 p-3 border rounded-lg ${
+          userCompanyId === '0' 
+            ? 'bg-red-50 border-red-200' 
+            : 'bg-blue-50 border-blue-200'
+        }`}>
+          <p className={`text-sm ${
+            userCompanyId === '0' 
+              ? 'text-red-800' 
+              : 'text-blue-800'
+          }`}>
+            {userCompanyId === '0' 
+              ? `❌ Erreur : Aucune entreprise associée à votre compte. Vous ne pouvez pas ajouter de produits.`
+              : `✅ Les produits seront automatiquement assignés à votre entreprise (ID: ${userCompanyId})`
+            }
           </p>
         </div>
       )}
@@ -206,9 +230,14 @@ export default function ProductManager({ onChanged, editingProduct, setEditingPr
         />
         <button
           onClick={addProduct}
-          className="bg-blue-500 text-white px-4 py-2 rounded"
+          disabled={userCompanyId === '0'}
+          className={`px-4 py-2 rounded ${
+            userCompanyId === '0'
+              ? 'bg-gray-300 text-gray-500 cursor-not-allowed'
+              : 'bg-blue-500 text-white hover:bg-blue-600'
+          }`}
         >
-          Ajouter le produit
+          {userCompanyId === '0' ? 'Ajout impossible' : 'Ajouter le produit'}
         </button>
       </div>
 

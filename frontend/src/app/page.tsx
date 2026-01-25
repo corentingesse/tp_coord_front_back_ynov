@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useQuery, useMutation, useSubscription } from '@apollo/client';
+import { useQuery, useMutation, useSubscription, useApolloClient } from '@apollo/client';
 import ProductManager from "./components/ProductManager";
 import Header from "./components/Header";
 import { getAuthToken } from "@/lib/auth";
@@ -35,6 +35,7 @@ export default function Home() {
   const [products, setProducts] = useState<EditProduct[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const client = useApolloClient();
 
   // Fetch products using Apollo
   const { data: productsData, loading: productsLoading, error: productsError, refetch } = useQuery<GetProductsData>(GET_PRODUCTS, {
@@ -49,8 +50,11 @@ export default function Home() {
   const [deleteProductMutation] = useMutation<DeleteProductData, DeleteProductVars>(DELETE_PRODUCT);
 
   const fetchProducts = useCallback(() => {
+    // Invalider le cache et refetch
+    client.cache.evict({ id: 'ROOT_QUERY', fieldName: 'product' });
+    client.cache.gc();
     refetch();
-  }, [refetch]);
+  }, [refetch, client]);
 
   useEffect(() => {
     const token = getAuthToken();
@@ -94,6 +98,8 @@ export default function Home() {
       });
       
       if (data?.delete_product_by_pk) {
+        // Invalider le cache pour forcer la mise à jour
+        fetchProducts();
       } else {
         throw new Error('Erreur lors de la suppression du produit');
       }
