@@ -42,7 +42,7 @@ jobs:
           name: frontend-coverage
           path: coverage
 
-    # ========================
+  # ========================
   # Tests Backend
   # ========================
   backend-tests:
@@ -75,20 +75,17 @@ jobs:
         with:
           python-version: 3.11
 
-      - name: Generate French locale
+      - name: Install dependencies & set locale
         run: |
           sudo locale-gen fr_FR.UTF-8
           sudo update-locale LANG=fr_FR.UTF-8
           export LANG=fr_FR.UTF-8
           export LC_ALL=fr_FR.UTF-8
-          
-      - name: Install dependencies
-        run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
       - name: Run tests with coverage
-        run: pytest --cov=apps.base.routes --cov-report=xml
+        run: pytest --cov=apps --cov-report=xml
 
       - name: Upload coverage report
         uses: actions/upload-artifact@v4
@@ -115,17 +112,13 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build frontend Docker image
-        run: |
-          docker build -t ghcr.io/${{ github.repository }}/frontend:latest ./frontend
+        run: docker build -t ghcr.io/${{ github.repository }}/frontend:latest ./frontend
 
       - name: Build backend Docker image
-        run: |
-          docker build -t ghcr.io/${{ github.repository }}/backend:latest ./backend
+        run: docker build -t ghcr.io/${{ github.repository }}/backend:latest ./backend
 
       - name: Push frontend Docker image
-        run: |
-          docker push ghcr.io/${{ github.repository }}/frontend:latest
+        run: docker push ghcr.io/${{ github.repository }}/frontend:latest
 
       - name: Push backend Docker image
-        run: |
-          docker push ghcr.io/${{ github.repository }}/backend:latest
+        run: docker push ghcr.io/${{ github.repository }}/backend:latest
