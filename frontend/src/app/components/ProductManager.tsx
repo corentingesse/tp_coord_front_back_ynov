@@ -87,6 +87,13 @@ export default function ProductManager({ onChanged, editingProduct, setEditingPr
 
   // Add a new product
   const addProduct = async () => {
+    // Vérifier l'authentification d'abord
+    const token = getAuthToken();
+    if (!token) {
+      alert('Vous devez être connecté pour ajouter un produit.');
+      return;
+    }
+
     if (!newProduct.name || !newProduct.comment || newProduct.quantity === undefined) {
       alert('Please fill in all fields.');
       return;
@@ -99,11 +106,6 @@ export default function ProductManager({ onChanged, editingProduct, setEditingPr
     }
 
     try {
-      const token = getAuthToken();
-      if (!token) {
-        alert('Vous devez être connecté pour ajouter un produit.');
-        return;
-      }
 
       const variables: CreateProductVars = {
         name: newProduct.name,
